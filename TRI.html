@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Triagem de Sintomas</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f0f5ff;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .card {
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .question-text {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        
+        .options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .option-btn {
+            padding: 12px 20px;
+            background-color: #e8f0fe;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+        }
+        
+        .option-btn:hover {
+            background-color: #d0e1fd;
+            transform: translateY(-2px);
+        }
+        
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        
+        .nav-btn {
+            padding: 10px 20px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        
+        .nav-btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .nav-btn:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        
+        .result {
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        
+        .urgent {
+            background-color: #ffebee;
+            border-left: 5px solid #f44336;
+        }
+        
+        .moderate {
+            background-color: #fff8e1;
+            border-left: 5px solid #ffc107;
+        }
+        
+        .mild {
+            background-color: #e8f5e9;
+            border-left: 5px solid #4caf50;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background-color: #3498db;
+            transition: width 0.3s ease;
+        }
+        
+        .symptom-tag {
+            display: inline-block;
+            background-color: #e0f7fa;
+            padding: 5px 10px;
+            border-radius: 15px;
+            margin: 5px;
+            font-size: 0.9rem;
+        }
+        
+        .recommendation {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border-radius: 8px;
+        }
+        
+        @media (max-width: 600px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+            
+            .option-btn {
+                padding: 10px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Sistema de Triagem de Sintomas</h1>
+            <p>Responda as perguntas para receber uma orientação sobre seus sintomas</p>
+        </header>
+        
+        <div class="progress-bar">
+            <div class="progress" id="progress"></div>
+        </div>
+        
+        <div class="card" id="question-card">
+            <div class="question-text" id="question"></div>
+            <div class="options-container" id="options"></div>
+            <div class="nav-buttons">
+                <button class="nav-btn" id="prev-btn" disabled>Anterior</button>
+                <button class="nav-btn" id="next-btn" disabled>Próxima</button>
+            </div>
+        </div>
+        
+        <div class="card" id="result-card" style="display: none;">
+            <h2>Resultado da Triagem</h2>
+            <div id="result"></div>
+            <div class="recommendation">
+                <h3>Recomendação:</h3>
+                <p id="recommendation-text"></p>
+            </div>
+            <button class="nav-btn" id="restart-btn" style="margin-top: 20px;">Fazer Nova Triagem</button>
+        </div>
+    </div>
+
+    <script>
+        // Base de dados de perguntas e sintomas
+        const questions = [
+            {
+                id: 1,
+                text: "Como você classificaria sua dor?",
+                options: [
+                    { text: "Sem dor", value: 0 },
+                    { text: "Leve - não interfere nas atividades", value: 1 },
+                    { text: "Moderada - interfere em algumas atividades", value: 2 },
+                    { text: "Severa - impossibilita a realização de atividades", value: 3 }
+                ]
+            },
+            {
+                id: 2,
+                text: "Você está com febre?",
+                options: [
+                    { text: "Não", value: 0 },
+                    { text: "Leve (até 37,5°C)", value: 1 },
+                    { text: "Moderada (entre 37,6°C e 38,5°C)", value: 2 },
+                    { text: "Alta (acima de 38,5°C)", value: 3 }
+                ]
+            },
+            {
+                id: 3,
+                text: "Há quanto tempo você está com os sintomas?",
+                options: [
+                    { text: "Menos de 24 horas", value: 1 },
+                    { text: "1 a 3 dias", value: 2 },
+                    { text: "4 a 7 dias", value: 3 },
+                    { text: "Mais de uma semana", value: 4 }
+                ]
+            },
+            {
+                id: 4,
+                text: "Você está com dificuldade para respirar?",
+                options: [
+                    { text: "Não", value: 0 },
+                    { text: "Leve - apenas durante esforços físicos", value: 2 },
+                    { text: "Moderada - durante atividades simples como caminhar", value: 4 },
+                    { text: "Grave - mesmo em repouso", value: 6 }
+                ]
+            },
+            {
+                id: 5,
+                text: "Você tem alguma condição médica preexistente?",
+                options: [
+                    { text: "Não", value: 0 },
+                    { text: "Hipertensão ou diabetes", value: 1 },
+                    { text: "Doença cardíaca ou pulmonar", value: 2 },
+                    { text: "Imunossupressão ou doença autoimune", value: 3 }
+                ]
+            }
+        ];
+
+        // Sistema de pontuação e recomendações
+        const riskLevels = [
+            {
+                level: "Leve",
+                minScore: 0,
+                maxScore: 5,
+                recommendation: "Seus sintomas são leves. Recomenda-se repouso, hidratação e monitoramento. Caso os sintomas persistam ou piorem, procure orientação médica."
+            },
+            {
+                level: "Moderado",
+                minScore: 6,
+                maxScore: 10,
+                recommendation: "Seus sintomas são moderados. Recomenda-se consulta médica em até 24-48 horas. Enquanto isso, mantenha-se hidratado e em repouso."
+            },
+            {
+                level: "Alto",
+                minScore: 11,
+                maxScore: 15,
+                recommendation: "Seus sintomas são significativos. Recomenda-se consulta médica nas próximas horas. Procure uma unidade de saúde ou serviço de telemedicina."
+            },
+            {
+                level: "Urgente",
+                minScore: 16,
+                maxScore: 100,
+                recommendation: "Seus sintomas são graves. Recomenda-se procurar atendimento médico imediatamente. Dirija-se a uma unidade de urgência ou chame uma ambulância (192)."
+            }
+        ];
+
+        // Variáveis de estado
+        let currentQuestionIndex = 0;
+        let answers = [];
+        let totalScore = 0;
+
+        // Elementos DOM
+        const questionElement = document.getElementById('question');
+        const optionsElement = document.getElementById('options');
+        const nextButton = document.getElementById('next-btn');
+        const prevButton = document.getElementById('prev-btn');
+        const progressElement = document.getElementById('progress');
+        const questionCard = document.getElementById('question-card');
+        const resultCard = document.getElementById('result-card');
+        const resultElement = document.getElementById('result');
+        const recommendationElement = document.getElementById('recommendation-text');
+        const restartButton = document.getElementById('restart-btn');
+
+        // Inicializar a aplicação
+        function init() {
+            showQuestion(currentQuestionIndex);
+            
+            // Event listeners
+            nextButton.addEventListener('click', goToNextQuestion);
+            prevButton.addEventListener('click', goToPreviousQuestion);
+            restartButton.addEventListener('click', restartQuestionnaire);
+        }
+
+        // Mostrar pergunta atual
+        function showQuestion(index) {
+            const question = questions[index];
+            questionElement.textContent = question.text;
+            
+            // Limpar opções anteriores
+            optionsElement.innerHTML = '';
+            
+            // Adicionar novas opções
+            question.options.forEach((option, i) => {
+                const button = document.createElement('button');
+                button.className = 'option-btn';
+                button.textContent = option.text;
+                button.dataset.value = option.value;
+                button.dataset.index = i;
+                
+                // Verificar se esta opção já foi selecionada
+                if (answers[index] !== undefined && answers[index].selected === i) {
+                    button.style.backgroundColor = '#cce5ff';
+                }
+                
+                button.addEventListener('click', () => selectOption(option.value, i));
+                optionsElement.appendChild(button);
+            });
+            
+            // Atualizar estado dos botões de navegação
+            prevButton.disabled = index === 0;
+            nextButton.disabled = answers[index] === undefined;
+            
+            // Atualizar barra de progresso
+            updateProgressBar();
+        }
+
+        // Selecionar uma opção
+        function selectOption(value, optionIndex) {
+            // Remover seleção anterior visual
+            const options = optionsElement.querySelectorAll('.option-btn');
+            options.forEach(opt => opt.style.backgroundColor = '#e8f0fe');
+            
+            // Destacar opção selecionada
+            options[optionIndex].style.backgroundColor = '#cce5ff';
+            
+            // Salvar resposta
+            answers[currentQuestionIndex] = {
+                value: parseInt(value),
+                selected: optionIndex
+            };
+            
+            // Habilitar próximo botão
+            nextButton.disabled = false;
+        }
+
+        // Ir para a próxima pergunta
+        function goToNextQuestion() {
+            if (currentQuestionIndex < questions.length - 1) {
+                currentQuestionIndex++;
+                showQuestion(currentQuestionIndex);
+            } else {
+                calculateResult();
+                showResult();
+            }
+        }
+
+        // Voltar para a pergunta anterior
+        function goToPreviousQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                showQuestion(currentQuestionIndex);
+            }
+        }
+
+        // Atualizar barra de progresso
+        function updateProgressBar() {
+            const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
+            progressElement.style.width = `${progress}%`;
+        }
+
+        // Calcular resultado baseado nas respostas
+        function calculateResult() {
+            totalScore = answers.reduce((total, answer) => total + answer.value, 0);
+        }
+
+        // Mostrar resultado
+        function showResult() {
+            // Encontrar nível de risco baseado na pontuação
+            const riskLevel = riskLevels.find(level => 
+                totalScore >= level.minScore && totalScore <= level.maxScore
+            );
+            
+            // Esconder card de perguntas e mostrar card de resultado
+            questionCard.style.display = 'none';
+            resultCard.style.display = 'block';
+            
+            // Atualizar elemento de resultado
+            resultElement.innerHTML = `
+                <p>Sua pontuação: <strong>${totalScore}</strong></p>
+                <p>Nível de risco: <strong>${riskLevel.level}</strong></p>
+            `;
+            
+            // Adicionar classe baseada no nível de risco
+            resultElement.className = 'result';
+            if (riskLevel.level === 'Urgente') {
+                resultElement.classList.add('urgent');
+            } else if (riskLevel.level === 'Alto') {
+                resultElement.classList.add('moderate');
+            } else {
+                resultElement.classList.add('mild');
+            }
+            
+            // Atualizar recomendação
+            recommendationElement.textContent = riskLevel.recommendation;
+        }
+
+        // Reiniciar questionário
+        function restartQuestionnaire() {
+            currentQuestionIndex = 0;
+            answers = [];
+            totalScore = 0;
+            
+            resultCard.style.display = 'none';
+            questionCard.style.display = 'block';
+            
+            showQuestion(currentQuestionIndex);
+        }
+
+        // Iniciar a aplicação quando o DOM estiver carregado
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
